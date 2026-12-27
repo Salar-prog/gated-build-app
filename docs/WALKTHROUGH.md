@@ -58,7 +58,7 @@ The baseline test suite includes a live probe that makes one real HTTP call to `
 
 ## Tests
 
-- **Baseline**: `tests/baseline/*.test.js` — 16 deterministic + 1 live probe
+- **Baseline**: `tests/baseline/*.test.js` — 56 tests covering CLI skeleton, state store invariants, provider adapter contract, and step 4 baseline requirements.
 - **Unit**: `tests/unit/*.test.js` — pure function tests
 - **Integration**: `tests/integration/*.test.js` — module import + createClient no-key tests
 - **E2E**: `tests/e2e/*.test.js` — live endpoint integration

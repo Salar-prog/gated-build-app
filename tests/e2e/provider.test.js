@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
+import { resolve } from "node:path"; import path from "node:path"; // keep path for dirname
 import { join } from "node:path";
 
-const ROOT = resolve(join(new URL(import.meta.url).pathname, "..", ".."));
+const ROOT = resolve(path.dirname(new URL(import.meta.url).pathname), "..", "..");
+console.log('ROOT resolved to', ROOT);
 
 test("e2e: live probe against the configured endpoint returns schema-valid content", async () => {
   const baseUrl = "http://127.0.0.1:3001/v1";

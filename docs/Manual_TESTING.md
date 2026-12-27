@@ -16,7 +16,7 @@ This runs all 83 tests across baseline, unit, integration, and e2e suites.
 node --test "tests/baseline/*.test.js"
 ```
 
-17 tests: 16 deterministic + 1 live probe.
+56 tests across step01, step02, step03, and step04 baseline files (deterministic core + live probes).
 
 ### Unit tests only
 

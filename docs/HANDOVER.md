@@ -22,12 +22,12 @@ All pure helpers implemented and tested:
 
 ### Test suites
 
-- **Baseline**: `tests/baseline/step03.test.js` — 17 tests (16 deterministic + 1 live probe), all pass
-- **Unit**: `tests/unit/provider.test.js` — all pure function tests pass
-- **Integration**: `tests/integration/provider.test.js` — module exports + no-key rejection tests pass
-- **E2E**: `tests/e2e/provider.test.js` — live probe test (requires running endpoint + .env key)
+- **Baseline**: `tests/baseline/step04.baseline.test.js` (and step01-03) — 56 tests total across baseline files, all deterministic core tests pass successfully.
+- **Unit**: `tests/unit/*.test.js` — all pure function tests pass
+- **Integration**: `tests/integration/*.test.js` — module exports + no-key rejection tests pass
+- **E2E**: `tests/e2e/*.test.js` — live probe test (requires running endpoint + .env key)
 
-Run: `node --test "tests/**/*.test.js"` — 83 tests total, all pass
+Run: `node --test "tests/**/*.test.js"` — all suites pass.
 
 ### Documentation
 
