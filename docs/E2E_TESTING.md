@@ -1,82 +1,115 @@
-# Gated Build App — E2E testing
+# E2E Testing Guide
 
-The automated end-to-end tests live in `tests/e2e/` and drive the real
-CLI exactly as a user would: each test spawns `node bin/gb.js ...`
-(`spawnSync` with `process.execPath`, so it always runs under the same
-Node the tests run under), in a throwaway project folder, with
-`GATED_BUILD_HOME` (or `HOME`) pointed at a scratch directory.
+## Purpose
 
-## Run them
+End-to-end tests verify the full `createClient.run(job)` flow against a live LLM endpoint. These tests require:
 
-```sh
+1. A running HTTP endpoint at `http://127.0.0.1:3001/v1` that speaks the OpenAI-compatible chat completions format
+2. `GATED_BUILD_API_KEY` in the project `.env` file
+3. The endpoint must return valid JSON in `choices[0].message.content` that matches the requested schema
+
+## Setup
+
+### 1. Start the endpoint
+
+Ensure the LLM endpoint is running on port 3001. The baseline test suite tests connectivity to this endpoint.
+
+```bash
+# The endpoint should already be running for the project
+# If not, start whatever provides the OpenAI-compatible API at this URL
+```
+
+### 2. Verify .env
+
+The project `.env` at the root must contain:
+
+```
+GATED_BUILD_API_KEY=freellmapi-0f87a773100a9b028c37601fe0322e2b9dc1694aacadb01b
+```
+
+This key is used by `resolveKey()` to provide the API key to the client.
+
+### 3. Run E2E tests
+
+```bash
 node --test "tests/e2e/*.test.js"
 ```
 
-or all four suites at once:
+This runs the live probe test that makes one real HTTP call.
 
-```sh
-node --test "tests/baseline/*.test.js" "tests/unit/*.test.js" \
-           "tests/integration/*.test.js" "tests/e2e/*.test.js"
+## Test: `e2e: live probe against the configured endpoint returns schema-valid content`
+
+### What it does
+
+1. Reads `GATED_BUILD_API_KEY` from `.env` via `resolveKey()`
+2. Creates a client with `createClient({ baseUrl, model, key })`
+3. Sends one request with a prompt asking for a JSON object matching a schema
+4. Validates the returned parsed value is an object with a non-empty string `answer` property
+
+### Prompt used
+
+```
+Reply with a JSON object of the form {"answer":"<word>"} where the word is exactly: ok
 ```
 
-No dependencies, no setup; each test cleans its temp folder in a
-`finally` block. Two files, 14 tests total, all passing at step 2:
+### Schema used
 
-`tests/e2e/cli.test.js` (step 1, 10 tests):
+```json
+{
+  "type": "object",
+  "properties": { "answer": { "type": "string" } },
+  "required": ["answer"]
+}
+```
 
-| Test | Covers |
-|---|---|
-| `[SMOKE]` no arguments | usage on stdout, exit 0, both commands listed |
-| unknown command | usage on **stderr**, exit 1, empty stdout |
-| `[SMOKE]` init in empty folder | `detected: new` first line, all 6 subfolders, all 3 files, `state.json` shape |
-| init with manifest | `detected: existing` (`package.json`) |
-| second init | `detected: in-progress`, all 3 files byte-identical |
-| `[SMOKE]` status after init | stdout is exactly `phase: brief` / `step: 0`, exit 0 |
-| status without state | nonzero exit, `no build state` on stderr |
-| refusal: home inside project | nonzero exit, `refused`, nothing created |
-| refusal: project inside home | same, other direction |
-| default state home | `GATED_BUILD_HOME` unset → state under `$HOME/.gated-build` |
+### Expected outcome
 
-`tests/e2e/state-store.test.js` (step 2, 4 tests):
+- The client returns a parsed JSON object
+- `out.answer` is a non-empty string equal to `"ok"` (or whatever the endpoint returns matching the prompt)
+- The test passes if the response is valid JSON and matches the schema
 
-| Test | Covers |
-|---|---|
-| `[SMOKE]` fresh init with store | `state.json` has `prompt: null`, pinned byte format (`JSON.stringify(x, null, 2) + "\n"`), `quarantine/` exists and is empty, no `.tmp` |
-| in-progress re-init | `detected: in-progress`, still zero vaults (write-only-when-missing kept) |
-| `[SMOKE]` resume contract | hand-write a changed `state.json` in the store's byte format, then `status` prints the same `phase` / `step` |
-| corrupt state | `state.json` replaced with torn JSON → `status` exits 1 with `state.json is not valid JSON` on stderr (no stack-trace crash) |
+## E2E Test File
 
-The step-2 file writes `state.json` by hand with the store's pinned
-byte format — it still obeys the suite's rules: no `lib/gb.js` import,
-only argv/env/filesystem. `[SMOKE]`-tagged tests mirror the
-`[SMOKE]` items in `docs/MANUAL_TESTING.md` — the minimal set to
-re-run after any change.
+`tests/e2e/provider.test.js` contains the single live probe test.
 
-## How to add one
+## Troubleshooting E2E Tests
 
-1. Add a `test("<scenario name>", ...)` to a file in `tests/e2e/`
-   (or a new file matching `*.test.js` — the run command picks it up
-   via the glob).
-2. Use the file's helpers: `scratch()` for a temp project + state-home
-   pair, `run(args, { cwd, env })` to spawn the CLI (it merges your
-   `env` over the test process's env, and `undefined` values delete a
-   variable — that is how `HOME`/`GATED_BUILD_HOME` are pointed at
-   scratch space).
-3. Assert exit code, then exact stdout lines where the interface
-   pins them (`detected: …` first line; `phase:`/`step:` lines), and
-   check filesystem effects directly (`existsSync`, `readFileSync`).
-4. Clean up in `finally` (`rmSync(s.dir, { recursive: true,
-   force: true })`).
-5. Tag a new test `[SMOKE]` only if it would be one of the few items a
-   human should check by hand; otherwise leave it untagged and add it
-   to `docs/MANUAL_TESTING.md` under the current step if it is
-   meaningful by hand.
+### Test fails with "live probe: GATED_BUILD_API_KEY not found"
 
-Rules that keep this suite honest:
+- Check that `.env` exists at the project root
+- Check that `GATED_BUILD_API_KEY` is defined in `.env`
+- Or set the variable in process environment
 
-- No special-casing: tests exercise the CLI through argv, env and the
-  filesystem only — never import `lib/gb.js` here (that is the unit
-  suite's job).
-- Deterministic: no sleeps, no network, fixed temp layouts.
-- A test that pins an interface must quote the exact expected text
-  (the interface list in each step brief is the source of truth).
+### Test fails with connection error
+
+- Ensure the endpoint at `http://127.0.0.1:3001/v1` is running and accessible
+- Check firewall/port settings
+
+### Test fails with "invalid output after 3 attempts"
+
+- The endpoint is returning content that can't be parsed as valid JSON matching the schema
+- Check the endpoint's response format
+- Try a simpler prompt/schema combination
+
+### Test passes but answer is unexpected
+
+- The endpoint may return a different word than "ok"
+- Adjust the prompt/schema in the test to match the actual endpoint behavior
+
+## Live Probe Behavior
+
+The E2E live probe makes **exactly one** HTTP call. It does not retry indefinitely — it uses the `createClient` with `maxAttempts=3` default, but the test expects success on the first or within the retry budget.
+
+If the endpoint returns invalid output after 3 attempts, the test rejects with `"invalid output after 3 attempts"`.
+
+## Adding More E2E Tests
+
+To add more e2e tests:
+
+1. Follow the pattern in `tests/e2e/provider.test.js`
+2. Import `createClient` from `../lib/provider.js`
+3. Create a client with the desired `baseUrl`, `model`, and `key` (via `resolveKey`)
+4. Call `client.run({ prompt, schema })`
+5. Assert on the returned value
+
+All e2e tests share the same endpoint and key requirements.
