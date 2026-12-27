@@ -38,7 +38,14 @@ function main(argv) {
   }
 
   // status
-  const status = readStatus(stateDirFor(process.cwd(), stateHome));
+  let status;
+  try {
+    status = readStatus(stateDirFor(process.cwd(), stateHome));
+  } catch (err) {
+    // state.json exists but is corrupt (store's "is not valid JSON").
+    console.error(err.message);
+    return 1;
+  }
   if (status === null) {
     console.error("no build state for this project; run: gb init");
     return 1;

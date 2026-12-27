@@ -20,7 +20,9 @@ node --test "tests/baseline/*.test.js" "tests/unit/*.test.js" \
 ```
 
 No dependencies, no setup; each test cleans its temp folder in a
-`finally` block. Current coverage (10 tests, all passing at step 1):
+`finally` block. Two files, 14 tests total, all passing at step 2:
+
+`tests/e2e/cli.test.js` (step 1, 10 tests):
 
 | Test | Covers |
 |---|---|
@@ -35,8 +37,20 @@ No dependencies, no setup; each test cleans its temp folder in a
 | refusal: project inside home | same, other direction |
 | default state home | `GATED_BUILD_HOME` unset → state under `$HOME/.gated-build` |
 
-`[SMOKE]`-tagged tests mirror the `[SMOKE]` items in
-`docs/MANUAL_TESTING.md` — the minimal set to re-run after any change.
+`tests/e2e/state-store.test.js` (step 2, 4 tests):
+
+| Test | Covers |
+|---|---|
+| `[SMOKE]` fresh init with store | `state.json` has `prompt: null`, pinned byte format (`JSON.stringify(x, null, 2) + "\n"`), `quarantine/` exists and is empty, no `.tmp` |
+| in-progress re-init | `detected: in-progress`, still zero vaults (write-only-when-missing kept) |
+| `[SMOKE]` resume contract | hand-write a changed `state.json` in the store's byte format, then `status` prints the same `phase` / `step` |
+| corrupt state | `state.json` replaced with torn JSON → `status` exits 1 with `state.json is not valid JSON` on stderr (no stack-trace crash) |
+
+The step-2 file writes `state.json` by hand with the store's pinned
+byte format — it still obeys the suite's rules: no `lib/gb.js` import,
+only argv/env/filesystem. `[SMOKE]`-tagged tests mirror the
+`[SMOKE]` items in `docs/MANUAL_TESTING.md` — the minimal set to
+re-run after any change.
 
 ## How to add one
 

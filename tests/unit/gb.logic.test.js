@@ -102,6 +102,12 @@ test("runInit on an empty project detects new and creates the full layout", () =
     assert.equal(state.phase, "brief");
     assert.equal(state.step, 0);
     assert.deepEqual(state.history, []);
+    assert.equal(state.prompt, null, "fresh state.json carries a prompt field");
+    // The store pins the byte format of every state JSON file.
+    assert.equal(
+      readFileSync(join(stateDir, "state.json"), "utf8"),
+      JSON.stringify(state, null, 2) + "\n",
+    );
 
     const config = JSON.parse(readFileSync(join(stateDir, "config.json"), "utf8"));
     assert.deepEqual(config, {

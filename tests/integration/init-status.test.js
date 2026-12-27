@@ -34,6 +34,7 @@ test("init then status: new project reaches phase brief, step 0", () => {
     assert.equal(typeof state.phase, "string");
     assert.equal(typeof state.step, "number");
     assert.ok(Array.isArray(state.history));
+    assert.equal(state.prompt, null, "fresh state starts with no pending prompt");
   } finally {
     rmSync(s.dir, { recursive: true, force: true });
   }
